@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Taxi Luna Nueva - Gestión Total</title>
+    <style>
+        :root {
+            --primary: #f5b041; --primary-dark: #dc921e; --dark: #1a252f;
+            --light: #f8f9fa; --gray: #bdc3c7; --success: #27ae60;
+            --radius: 12px; --danger: #c0392b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+        body { background-color: var(--light); color: var(--dark); display: flex; flex-direction: column; align-items: center; }
+
+        .hero-image {
+            width: 100%; max-width: 480px; height: 200px;
+            background-image: url('logo.jpeg'); /* Asegúrate que el nombre coincida */
+            background-size: cover; background-position: center;
+            border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; margin-bottom: 20px;
+        }
+
+        .container { width: 92%; max-width: 480px; background: #fff; padding: 20px; border-radius: var(--radius); box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 24px; }
+        .section-title { font-size: 1.1rem; margin-bottom: 12px; font-weight: bold; display: block; }
+        .input-control { width: 100%; padding: 12px; border: 2px solid var(--gray); border-radius: var(--radius); outline: none; margin-bottom: 10px; }
+        
+        .time-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .time-btn { background: #fff; border: 2px solid var(--dark); padding: 10px; font-weight: bold; border-radius: 8px; cursor: pointer; }
+        .time-btn:disabled { background: #eee; border-color: #ccc; color: #aaa; cursor: not-allowed; position: relative; }
+        .time-btn:disabled::after { content: 'LLENO'; position: absolute; font-size: 0.6rem; bottom: 2px; left: 0; right: 0; }
+
+        .admin-section { width: 92%; max-width: 480px; background: #edd6b1; padding: 20px; border-radius: var(--radius); margin-bottom: 40px; border: 2px dashed var(--primary-dark); }
+        .admin-card { background: rgba(255,255,255,0.5); padding: 15px; border-radius: 10px; margin-bottom: 15px; }
+        .hidden { display: none !important; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; align-items: flex-end; justify-content: center; opacity: 0; pointer-events: none; transition: 0.3s; z-index: 1000; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal { background: #fff; width: 100%; max-width: 480px; padding: 25px; border-top-left-radius: 20px; border-top-right-radius: 20px; transform: translateY(100%); transition: 0.3s; }
+        .modal-overlay.active .modal { transform: translateY(0); }
+        
+        .btn-main { width: 100%; background: var(--primary); color: var(--dark); border: none; padding: 15px; font-weight: bold; border-radius: 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="hero-image"></div>
+
+    <div class="container" id="mainApp">
+        <div id="bookingFlow">
+            <header style="text-align:center; margin-bottom:20px;">
+                <h1>Taxi Luna Nueva</h1>
+                <p>Reserva de Servicios</p>
+            </header>
+            <label class="section-title">📅 1. Selecciona el día</label>
+            <input type="date" id="datePicker" class="input-control">
+            
+            <div id="timeSection" style="display: none; margin-top: 20px;">
+                <label class="section-title">⏰ 2. Horas Disponibles</label>
+                <div class="time-grid" id="timeGrid"></div>
+            </div>
+        </div>
+        <div id="successScreen" style="display:none; text-align:center; padding: 30px;">
+            <h2 style="color:var(--success)">✅ ¡Reserva Enviada!</h2>
+            <p>Confirma en el chat de WhatsApp que se abrirá.</p>
+            <button onclick="location.reload()" class="btn-main" style="margin-top:20px">Nueva Reserva</button>
+        </div>
+    </div>
+
+    <div class="admin-section" id="adminLoginArea">
+        <p style="font-weight:bold; margin-bottom:10px;">🔐 Acceso Administrativo</p>
+        <input type="password" id="passInput" class="input-control" placeholder="Contraseña">
+        <button onclick="validarAdmin()" class="btn-main">Entrar</button>
+    </div>
+
+    <div class="admin-section hidden" id="adminControlArea">
+        <h3>⚙️ Consola de Control</h3>
+        
+        <div class="admin-card">
+            <p><strong>🚗 Capacidad de Flota</strong></p>
+            <small>¿Cuántos taxis hay por cada horario?</small>
+            <input type="number" id="flotaInput" class="input-control" placeholder="Ej: 2" min="1">
+            <button onclick="guardarFlota()" class="btn-main" style="background:var(--success); color:white;">Actualizar Flota</button>
+        </div>
+
+        <div class="admin-card">
+            <p><strong>🚫 Bloqueo de Días</strong></p>
+            <input type="date" id="blockDatePicker" class="input-control">
+            <button onclick="bloquearDia()" class="btn-main" style="background:var(--danger); color:white;">Bloquear Fecha</button>
+            <div id="blockList" style="margin-top:10px; font-size:0.8rem;"></div>
+        </div>
+
+        <div class="admin-card">
+            <p><strong>💰 Datos de Pago</strong></p>
+            <textarea id="adminBankInfo" class="input-control" rows="3" oninput="saveBank()"></textarea>
+        </div>
+        <button onclick="location.reload()" style="width:100%; background:none; border:none; color:gray; cursor:pointer;">Salir</button>
+    </div>
+
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <h3>Detalles del Viaje</h3><br>
+            <form id="bookingForm">
+                <input type="text" id="uName" class="input-control" placeholder="Tu Nombre" required>
+                <input type="text" id="uAddr" class="input-control" placeholder="Dirección de Origen" required>
+                <select id="uPay" class="input-control" onchange="toggleTrans()" required>
+                    <option value="">Método de Pago</option>
+                    <option value="Efectivo">Efectivo</option>
+                    <option value="Transferencia">Transferencia</option>
+                </select>
+                <div id="tBox" class="admin-card hidden" style="background:#fff9e6; border:1px solid #f5b041;">
+                    <p id="bankText" style="white-space:pre-line; font-size:0.85rem;"></p>
+                </div>
+                <button type="submit" class="btn-main">Confirmar y WhatsApp</button>
+            </form>
+            <button onclick="closeModal()" style="width:100%; margin-top:10px; border:none; background:none; color:gray;">Cancelar</button>
+        </div>
+    </div>
+
+    <script>
+        const miTelefono = "569XXXXXXXX"; // <-- TU NÚMERO AQUÍ
+        let horaSeleccionada = "";
+
+        // --- LÓGICA ADMIN ---
+        function validarAdmin() {
+            if(document.getElementById('passInput').value === 'lunanueva') {
+                document.getElementById('adminLoginArea').classList.add('hidden');
+                document.getElementById('adminControlArea').classList.remove('hidden');
+                loadAdminData();
+            } else { alert("Error"); }
+        }
+
+        function loadAdminData() {
+            document.getElementById('flotaInput').value = localStorage.getItem('capacidad') || 1;
+            document.getElementById('adminBankInfo').value = localStorage.getItem('bank_info') || "";
+            renderBlockList();
+        }
+
+        function guardarFlota() {
+            localStorage.setItem('capacidad', document.getElementById('flotaInput').value);
+            alert("Capacidad actualizada");
+        }
+
+        function saveBank() {
+            localStorage.setItem('bank_info', document.getElementById('adminBankInfo').value);
+            document.getElementById('bankText').innerText = document.getElementById('adminBankInfo').value;
+        }
+
+        function bloquearDia() {
+            let fecha = document.getElementById('blockDatePicker').value;
+            if(!fecha) return;
+            let bloqueados = JSON.parse(localStorage.getItem('bloqueados') || "[]");
+            if(!bloqueados.includes(fecha)) bloqueados.push(fecha);
+            localStorage.setItem('bloqueados', JSON.stringify(bloqueados));
+            renderBlockList();
+        }
+
+        function renderBlockList() {
+            let bloqueados = JSON.parse(localStorage.getItem('bloqueados') || "[]");
+            document.getElementById('blockList').innerHTML = "Bloqueados: " + bloqueados.join(", ");
+        }
+
+        // --- LÓGICA CLIENTE ---
+        document.getElementById('datePicker').addEventListener('change', function() {
+            let bloqueados = JSON.parse(localStorage.getItem('bloqueados') || "[]");
+            if(bloqueados.includes(this.value)) {
+                alert("Día no disponible");
+                this.value = "";
+                document.getElementById('timeSection').style.display = 'none';
+                return;
+            }
+            document.getElementById('timeSection').style.display = 'block';
+            renderTimeGrid(this.value);
+        });
+
+        function renderTimeGrid(fechaSeleccionada) {
+            const grid = document.getElementById('timeGrid');
+            grid.innerHTML = '';
+            const capacidad = parseInt(localStorage.getItem('capacidad') || 1);
+            const reservas = JSON.parse(localStorage.getItem('reservas_log') || "{}");
+            const diaLog = reservas[fechaSeleccionada] || {};
+
+            for(let h=6; h<=22; h++) {
+                for(let m=0; m<60; m+=30) {
+                    let t = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+                    let ocupados = diaLog[t] || 0;
+                    
+                    let btn = document.createElement('button');
+                    btn.className = 'time-btn';
+                    btn.innerText = t;
+                    if(ocupados >= capacidad) btn.disabled = true;
+                    btn.onclick = () => {
+                        horaSeleccionada = t;
+                        document.getElementById('modalOverlay').classList.add('active');
+                    };
+                    grid.appendChild(btn);
+                }
+            }
+        }
+
+        function toggleTrans() {
+            document.getElementById('tBox').classList.toggle('hidden', document.getElementById('uPay').value !== 'Transferencia');
+            document.getElementById('bankText').innerText = localStorage.getItem('bank_info') || "";
+        }
+
+        function closeModal() { document.getElementById('modalOverlay').classList.remove('active'); }
+
+        document.getElementById('bookingForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const fecha = document.getElementById('datePicker').value;
+            
+            // Registrar reserva localmente para el contador de capacidad
+            let reservas = JSON.parse(localStorage.getItem('reservas_log') || "{}");
+            if(!reservas[fecha]) reservas[fecha] = {};
+            reservas[fecha][horaSeleccionada] = (reservas[fecha][horaSeleccionada] || 0) + 1;
+            localStorage.setItem('reservas_log', JSON.stringify(reservas));
+
+            // WhatsApp
+            const msg = `🚕 *RESERVA TAXI LUNA NUEVA*%0A` +
+                        `👤 *Nombre:* ${document.getElementById('uName').value}%0A` +
+                        `📅 *Fecha:* ${fecha}%0A` +
+                        `⏰ *Hora:* ${horaSeleccionada}%0A` +
+                        `📍 *Origen:* ${document.getElementById('uAddr').value}%0A` +
+                        `💳 *Pago:* ${document.getElementById('uPay').value}`;
+            
+            window.open(`https://wa.me/${miTelefono}?text=${msg}`, '_blank');
+            document.getElementById('bookingFlow').style.display = 'none';
+            document.getElementById('successScreen').style.display = 'block';
+            closeModal();
+        });
+    </script>
+</body>
+</html>
